@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sadman Cam Sim · Learn exposure by shooting</title>
+<meta name="description" content="Sadman Cam Sim is a free, in-browser camera simulator. Learn aperture, shutter speed, ISO, focal length and depth of field by taking photos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='8' width='28' height='19' rx='4' fill='%2316171a'/%3E%3Ccircle cx='16' cy='17.5' r='6.5' fill='%23ffb547'/%3E%3Ccircle cx='16' cy='17.5' r='3' fill='%2316171a'/%3E%3Crect x='10' y='4' width='9' height='5' rx='1.5' fill='%2316171a'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div>
+      <h1>Sadman Cam Sim</h1>
+      <p>Learn exposure the way photographers do: by taking pictures.</p>
+    </div>
+  </div>
+  <button class="ghost" id="howBtn" type="button">How it works</button>
+</header>
+
+<main class="app">
+  <section class="camera" aria-label="Camera">
+    <div class="topplate">
+      <div class="readout mode"><span class="lbl">Mode</span><span id="roMode">A</span></div>
+      <div class="readout"><span class="lbl">Shutter</span><span id="roShutter">1/250</span></div>
+      <div class="readout"><span class="lbl">Aperture</span><span id="roAperture">f/5.6</span></div>
+      <div class="readout"><span class="lbl">ISO</span><span id="roIso">100</span></div>
+      <div class="meter" id="meter" data-tip="meter" tabindex="0" aria-label="Light meter">
+        <div class="meter-scale">
+          <span>-3</span><span>-2</span><span>-1</span><span>0</span><span>+1</span><span>+2</span><span>+3</span>
+        </div>
+        <div class="meter-ticks" id="meterTicks"></div>
+        <div class="meter-needle" id="meterNeedle"></div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen">
+      <canvas id="view" width="1080" height="720" aria-label="Live view"></canvas>
+      <canvas id="photo" width="1080" height="720" hidden aria-label="Your photo"></canvas>
+      <canvas id="clipMask" width="1080" height="720" hidden></canvas>
+      <div class="af" id="af" aria-hidden="true"></div>
+      <div class="badge" id="badge">LIVE</div>
+      <div class="blackout" id="blackout"></div>
+      <div class="review-bar" id="reviewBar" hidden>
+        <div class="review-meta" id="reviewMeta"></div>
+        <canvas id="histo" width="256" height="80" aria-label="Histogram"></canvas>
+        <div class="review-actions">
+          <label class="chk"><input type="checkbox" id="blinkies"> Highlights</label>
+          <button type="button" class="ghost sm" id="dlBtn">Save</button>
+          <button type="button" class="sm" id="liveBtn">Back to live view</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="statusbar">
+      <span id="stLens">50 mm</span>
+      <span id="stDof">Sharp from 4.6 m to 5.5 m</span>
+      <span id="stHand">Safe handheld: 1/50</span>
+    </div>
+
+    <div class="notes" id="notes" aria-live="polite">
+      <p class="muted">Frame your shot, then press the shutter (or hit <kbd>Space</kbd>). Try to catch the dog as it runs past.</p>
+    </div>
+
+    <div class="filmstrip" id="filmstrip" aria-label="Your photos"></div>
+  </section>
+
+  <aside class="controls" aria-label="Camera controls">
+    <fieldset class="group">
+      <legend>Scene</legend>
+      <div class="ctl" data-tip="light">
+        <label for="inLight">Lighting <output id="outLight">Bright sun</output></label>
+        <input type="range" id="inLight" min="0" max="6" step="1" value="0">
+      </div>
+      <div class="ctl" data-tip="dist">
+        <label for="inDist">Distance <output id="outDist">5 m</output></label>
+        <input type="range" id="inDist" min="0" max="1000" step="1" value="420">
+      </div>
+      <div class="ctl" data-tip="focal">
+        <label for="inFocal">Focal length <output id="outFocal">50 mm</output></label>
+        <input type="range" id="inFocal" min="0" max="1000" step="1" value="445">
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Shooting mode</legend>
+      <div class="modes" role="radiogroup" aria-label="Shooting mode">
+        <button type="button" role="radio" data-mode="P" data-tip="P">P<small>Program</small></button>
+        <button type="button" role="radio" data-mode="A" data-tip="A">A<small>Aperture</small></button>
+        <button type="button" role="radio" data-mode="S" data-tip="S">S<small>Shutter</small></button>
+        <button type="button" role="radio" data-mode="M" data-tip="M">M<small>Manual</small></button>
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Exposure</legend>
+      <div class="ctl" data-tip="iso">
+        <label for="inIso">ISO <output id="outIso">100</output></label>
+        <input type="range" id="inIso" min="0" max="7" step="1" value="0">
+      </div>
+      <div class="ctl" data-tip="ap">
+        <label for="inAp">Aperture <output id="outAp">f/5.6</output></label>
+        <input type="range" id="inAp" min="0" max="24" step="1" value="12">
+      </div>
+      <div class="ctl" data-tip="sh">
+        <label for="inSh">Shutter speed <output id="outSh">1/250</output></label>
+        <input type="range" id="inSh" min="0" max="42" step="1" value="12">
+      </div>
+      <div class="ctl" data-tip="ec">
+        <label for="inEc">Exposure comp. <output id="outEc">0</output></label>
+        <input type="range" id="inEc" min="-6" max="6" step="1" value="0">
+      </div>
+      <label class="toggle" data-tip="tripod">
+        <input type="checkbox" id="inTripod">
+        <span class="switch" aria-hidden="true"></span>
+        <span>Tripod</span>
+      </label>
+    </fieldset>
+
+    <button type="button" class="shutter" id="shutterBtn" data-tip="shutter">
+      <span class="shutter-ring" aria-hidden="true"></span>
+      Take photo
+    </button>
+
+    <div class="tip" id="tip" aria-live="polite">
+      <h3 id="tipTitle">Lighting</h3>
+      <p id="tipBody"></p>
+    </div>
+  </aside>
+
+  <section class="learn" aria-label="Challenges">
+    <div class="learn-head">
+      <h2>Challenges</h2>
+      <span id="chScore" class="muted">0 / 6</span>
+    </div>
+    <ol class="challenges" id="challenges"></ol>
+    <button type="button" class="ghost sm" id="resetCh">Reset challenges</button>
+  </section>
+</main>
+
+<dialog id="howDlg">
+  <h2>How Sadman Cam Sim works</h2>
+  <p>The scene is drawn live with real optics maths: the size of things comes from the focal length and your distance, blur comes from the thin-lens circle-of-confusion formula, and brightness comes from exposure values (EV).</p>
+  <ul>
+    <li><b>Exposure</b> = how much light reaches the sensor. Aperture, shutter speed and ISO each move it in <i>stops</i>; one stop doubles or halves the light.</li>
+    <li><b>Depth of field</b> depends on aperture, focal length and distance. The camera always focuses on the girl with the balloon.</li>
+    <li><b>Motion blur</b> on the dog comes from the shutter speed. <b>Camera shake</b> blurs everything when the shutter is slower than about 1/focal length, unless the tripod is on.</li>
+    <li><b>Noise</b> grows with ISO.</li>
+  </ul>
+  <p>The live view previews framing, focus and brightness. Motion blur, shake and noise only show in the finished photo, as on a real camera.</p>
+  <p class="muted">Keys: <kbd>Space</kbd> takes a photo, <kbd>Esc</kbd> returns to live view.</p>
+  <form method="dialog"><button type="submit">Got it</button></form>
+</dialog>
+
+<footer class="foot">
+  <span>Sadman Cam Sim · an open-source camera simulator</span>
+  <a href="https://github.com/Sadmandoes/sadman-cam-sim">Source on GitHub</a>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
