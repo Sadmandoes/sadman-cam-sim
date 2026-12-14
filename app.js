@@ -84,6 +84,7 @@
   const fmtM = m => (m >= 30 ? Math.round(m) : m.toFixed(1)) + ' m';
 
   const FILTER_OK = (() => {
+    if (/[?&]nofilter\b/.test(location.search)) return false;   // test the fallback blur (older Safari)
     const c = makeCanvas(4, 4).getContext('2d');
     if (!('filter' in c)) return false;
     c.filter = 'blur(2px)';
@@ -723,7 +724,8 @@
   function takePhoto() {
     if (busy) return;
     busy = true;
-    $('shutterBtn').disabled = true;
+    $('shutterBtn').disabled = true; $('fabShutter').disabled = true;
+    if (navigator.vibrate) navigator.vibrate(12);
     if (dirty) { rebuild(); dirty = false; }
     const cam = cache.cam, time = performance.now() / 1000, tripod = state.tripod;
     const blackMs = clamp(cam.t * 1000, 60, 1500);
@@ -739,7 +741,7 @@
       evaluateChallenges(shot.meta);
       $('blackout').classList.remove('on');
       busy = false;
-      $('shutterBtn').disabled = false;
+      $('shutterBtn').disabled = false; $('fabShutter').disabled = false;
     }, blackMs);
   }
 
@@ -813,6 +815,7 @@
 
     if (m.iso >= 3200) notes.push(['warn', `ISO ${m.iso} adds visible grain. Use it only when the light leaves no other choice.`]);
 
+    notes.unshift(['shot', `<b>${m.mode}</b> · ${shutterLabel(m.t)} · f/${m.N} · ISO ${m.iso} · ${Math.round(m.f)} mm${m.tripod ? ' · tripod' : ''} · ${LIGHTS[m.light].name}`]);
     $('notes').innerHTML = '<ul>' + notes.map(([c, t]) => `<li class="${c}">${t}</li>`).join('') + '</ul>';
   }
 
@@ -949,14 +952,26 @@
       el.addEventListener('input', k);
     });
     $('shutterBtn').addEventListener('click', takePhoto);
+    $('fabShutter').addEventListener('click', takePhoto);
     $('liveBtn').addEventListener('click', backToLive);
     $('blinkies').addEventListener('change', () => { $('clipMask').hidden = !$('blinkies').checked || !reviewing; });
     $('dlBtn').addEventListener('click', () => {
       const s = shots[current]; if (!s) return;
-      const a = document.createElement('a');
-      a.href = s.canvas.toDataURL('image/jpeg', 0.92);
-      a.download = `sadman-cam-sim-${Date.now()}.jpg`;
-      a.click();
+      const name = `sadman-cam-sim-${Date.now()}.jpg`;
+      s.canvas.toBlob(async blob => {
+        if (!blob) return;
+        // phones: open the share sheet so the photo can go straight to the gallery
+        const file = typeof File === 'function' ? new File([blob], name, { type: 'image/jpeg' }) : null;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+          try { await navigator.share({ files: [file], title: 'Sadman Cam Sim photo' }); return; }
+          catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }, 'image/jpeg', 0.92);
     });
     $('filmstrip').addEventListener('click', e => {
       const b = e.target.closest('button[data-i]');

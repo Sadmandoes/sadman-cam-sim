@@ -14,6 +14,8 @@ A free, in-browser camera simulator for learning photography. Change the light, 
 - **Noise**: high ISO adds grain, mostly in the shadows.
 - **Lighting**: seven conditions, from bright sun to night.
 
+It works on phones too: the viewfinder stays pinned at the top while you scroll the controls, a round shutter button sits on the screen, and Save opens the share sheet so photos go straight to your gallery. Turn the phone sideways for a side-by-side layout.
+
 Each photo comes with a histogram, a blown-highlights overlay and feedback on what went right or wrong. Six challenges track your progress.
 
 ## How it works
